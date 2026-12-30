@@ -2,6 +2,8 @@ import React, { createContext, useContext, useReducer, useEffect, useRef, useCal
 import flowConfig from '../config/flowConfig';
 import { callGroqAPI, resetConversation } from '../services/groqService';
 import { saveUserInfo } from '../services/dbService';
+import { trackConversation } from '../services/usageService';
+import { v4 as uuidv4 } from 'uuid';
 
 // Create context
 const ChatContext = createContext();
@@ -13,7 +15,8 @@ const initialState = {
   loading: false,
   flowCompleted: false,
   userSelections: {},
-  sessionId: null
+  sessionId: null,
+  isNewChat: false
 };
 
 // Action types
@@ -89,7 +92,10 @@ const chatReducer = (state, action) => {
         }
       };
     case RESET_CHAT:
-      return initialState;
+      // A new chat keeps the contact details the user already gave
+      return action.payload
+        ? { ...initialState, userSelections: { contactInfo: action.payload }, isNewChat: true }
+        : initialState;
     case UPDATE_MESSAGES:
       return {
         ...state,
@@ -135,16 +141,15 @@ export const ChatProvider = ({ children }) => {
   }, [dispatch]);
 
   // Initialize the chat
-  const initializeChat = useCallback(() => {
+  const initializeChat = useCallback((contactInfo) => {
     // Reset conversation history in Groq service
     resetConversation();
     
     // Reset state
-    dispatch({ type: RESET_CHAT });
+    dispatch({ type: RESET_CHAT, payload: contactInfo });
     
     // Generate a new session ID
-    const sessionId = `session-${Date.now()}`;
-    dispatch({ type: SET_SESSION_ID, payload: sessionId });
+    dispatch({ type: SET_SESSION_ID, payload: uuidv4() });
     
     // Add welcome message
     const welcomeStep = flowConfig.welcome;
@@ -160,6 +165,15 @@ export const ChatProvider = ({ children }) => {
   useEffect(() => {
     initializeChat();
   }, [initializeChat]);
+
+  // Record the conversation for the usage dashboard. A repeat chat only counts
+  // once the user picks a service.
+  useEffect(() => {
+    const { sessionId, userSelections, isNewChat } = state;
+    if (sessionId && userSelections.contactInfo && (!isNewChat || userSelections.role)) {
+      trackConversation(sessionId, userSelections);
+    }
+  }, [state]);
 
   // Add a message from the user
   const addUserMessage = (text) => {
@@ -281,7 +295,10 @@ export const ChatProvider = ({ children }) => {
       );
 
       if (selectedOption && selectedOption.nextStep) {
-        processNextStep(selectedOption.nextStep);
+        processNextStep(selectedOption.nextStep, {
+          ...state.userSelections,
+          [state.currentStep]: input
+        });
       }
     } else if (currentStepConfig.type === 'input' && currentStepConfig.nextStep) {
       processNextStep(currentStepConfig.nextStep);
@@ -302,21 +319,22 @@ export const ChatProvider = ({ children }) => {
   };
 
   // Process the next step in the flow
-  const processNextStep = (nextStepId) => {
+  const processNextStep = (nextStepId, selections = state.userSelections) => {
     const nextStep = flowConfig[nextStepId];
     
     if (!nextStep) {
       return;
     }
 
-    // Check if we need to reset the conversation (when "No, start over" is clicked)
-    if (nextStepId === 'welcome' && state.currentStep === 'verify_selections') {
-      // Reset the user selections
-      dispatch({ type: RESET_CHAT });
-      
-      // Generate a new session ID
-      const sessionId = `session-${Date.now()}`;
-      dispatch({ type: SET_SESSION_ID, payload: sessionId });
+    // "Start a new chat" and "No, start over" both begin again from the welcome message
+    if (nextStepId === 'welcome') {
+      initializeChat(state.userSelections.contactInfo);
+      return;
+    }
+
+    // Steps without a review question save in the background
+    if (nextStep.saveOnEnter) {
+      saveUserInfo(selections).catch(() => {}); // already logged by saveUserInfo
     }
     
     // Check if this is the submit_to_database step and submit user data

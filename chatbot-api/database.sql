@@ -36,3 +36,18 @@ CREATE TABLE IF NOT EXISTS user_selections (
   INDEX (user_type),
   INDEX (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- One row per chat conversation, shown on the usage dashboard (/cb/dashboard)
+CREATE TABLE IF NOT EXISTS chat_usage_sessions (
+  session_id VARCHAR(36) NOT NULL PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(255),
+  phone VARCHAR(20),
+  role VARCHAR(50),
+  answers TEXT NOT NULL,
+  submitted BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at DATETIME NOT NULL,
+  updated_at DATETIME NOT NULL,
+  INDEX (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

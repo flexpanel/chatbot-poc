@@ -134,6 +134,23 @@ The Flexwork Chatbot application consists of three main components:
 - Database storage for user interactions
 - Data retrieval for analytics and follow-up
 
+### Bot Usage Dashboard
+
+Served by the backend at `/cb/dashboard` (locally http://localhost:5001/cb/dashboard).
+
+- **Usage** tab: number of users, conversations, and conversations per service
+- **Report** tab: user name, contact, chat time, service, sub-menu choice and requirement
+
+Add these to the backend `.env` file. The dashboard stays off until the password is set:
+
+```
+DASHBOARD_USER=admin
+DASHBOARD_PASSWORD=<choose a strong password>
+```
+
+The `chat_usage_sessions` table is created when the backend starts. Only conversations
+from after this version is deployed are counted.
+
 ## API Endpoints
 
 ### Chat Endpoints

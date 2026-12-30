@@ -125,7 +125,7 @@ export default function MobileVerification({ onProceedToBot = () => {} }) {
                   lineHeight: "110%",
                 }}
               >
-                Hey Boss 👋 I'm Flexa AI, your personal chat assistant.
+                Hi There👋 I'm Flexa AI, your personal chat assistant.
               </h1>
               <p
                 style={{

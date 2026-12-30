@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlexWork bot usage</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f6f5fb; --card: #fff; --ink: #1d1b2e; --muted: #625f78;
+    --line: #e3e0ee; --brand: #5b45d6; --track: #eeebf8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 Lato, "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 28px 20px 48px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  h1 { font-size: 24px; margin: 0; }
+  h2 { font-size: 17px; margin: 0 0 18px; }
+  button { font: inherit; cursor: pointer; }
+  button:focus-visible, .table-wrap:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .plain { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; color: var(--ink); }
+  .plain:disabled { color: var(--muted); cursor: default; opacity: .6; }
+  [role=tablist] { display: flex; gap: 24px; border-bottom: 1px solid var(--line); margin: 20px 0 24px; }
+  [role=tab] { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 2px; color: var(--muted); font-weight: 600; }
+  [role=tab][aria-selected=true] { color: var(--brand); border-color: var(--brand); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 22px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .tile strong { display: block; font-size: 40px; line-height: 1.2; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .bar-row { display: grid; grid-template-columns: 200px 1fr 90px; gap: 14px; align-items: center; padding: 9px 0; }
+  .track { background: var(--track); border-radius: 0 4px 4px 0; height: 18px; }
+  .bar { background: var(--brand); border-radius: 0 4px 4px 0; height: 100%; }
+  .count { font-weight: 700; }
+  .count span { font-weight: 400; color: var(--muted); }
+  .table-wrap { overflow-x: auto; padding: 0; }
+  table { width: 100%; min-width: 960px; border-collapse: collapse; }
+  th, td { text-align: left; vertical-align: top; padding: 13px 16px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: 0; }
+  td:first-child, td.requirement { overflow-wrap: anywhere; }
+  td.nowrap { white-space: nowrap; }
+  td.requirement { min-width: 300px; white-space: pre-line; }
+  .status { font-weight: 600; font-size: 13px; }
+  .pager { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; gap: 12px; }
+  .pager div { display: flex; gap: 8px; }
+  #error { background: #fdecec; border: 1px solid #efb8b8; color: #8c1d1d; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 600px) {
+    .bar-row { grid-template-columns: 1fr auto; gap: 4px 12px; }
+    .track { grid-column: 1 / -1; grid-row: 2; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>FlexWork bot usage</h1>
+    <button class="plain" id="refresh" type="button">Refresh</button>
+  </header>
+
+  <div role="tablist" aria-label="Dashboard">
+    <button role="tab" id="tab-usage" aria-controls="usage" aria-selected="true" type="button">Usage</button>
+    <button role="tab" id="tab-report" aria-controls="report" aria-selected="false" tabindex="-1" type="button">Report</button>
+  </div>
+
+  <div id="error" role="alert" hidden></div>
+
+  <section id="usage" role="tabpanel" aria-labelledby="tab-usage">
+    <div class="tiles">
+      <div class="card tile">Users<strong id="users">–</strong><span class="muted">Different phone numbers or emails that started a chat</span></div>
+      <div class="card tile">Conversations<strong id="conversations">–</strong><span class="muted">One user can start more than one</span></div>
+    </div>
+    <div class="card">
+      <h2>Conversations by service chosen</h2>
+      <div id="bars"></div>
+      <div class="muted" id="no-choice"></div>
+    </div>
+  </section>
+
+  <section id="report" role="tabpanel" aria-labelledby="tab-report" hidden>
+    <div class="card table-wrap" tabindex="0" role="region" aria-label="Conversation report">
+      <table>
+        <thead><tr>
+          <th>User name</th><th>Contact no.</th><th>Chat time</th><th>Service</th><th>Sub-menu choice</th><th>Requirement</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <span class="muted" id="range"></span>
+      <div>
+        <button class="plain" id="prev" type="button" disabled>Previous</button>
+        <button class="plain" id="next" type="button" disabled>Next</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const tabs = [$("tab-usage"), $("tab-report")];
+  let page = 1;
+
+  // User-entered text is only ever added as text, never as HTML.
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  async function getJson(path) {
+    const response = await fetch(path);
+    if (!response.ok) throw new Error(`Request failed (${response.status})`);
+    return response.json();
+  }
+
+  function showUsage(data) {
+    $("users").textContent = data.users.toLocaleString();
+    $("conversations").textContent = data.conversations.toLocaleString();
+    const max = Math.max(1, ...data.services.map((s) => s.count));
+    $("bars").replaceChildren(...data.services.map((service) => {
+      const row = el("div", "bar-row");
+      const share = data.conversations ? Math.round((service.count / data.conversations) * 100) : 0;
+      const track = el("div", "track");
+      const bar = el("div", "bar");
+      bar.style.width = `${(service.count / max) * 100}%`;
+      track.append(bar);
+      const count = el("div", "count", service.count.toLocaleString());
+      count.append(el("span", "", ` (${share}%)`));
+      row.title = `${service.name}: ${service.count} of ${data.conversations} conversations`;
+      row.append(el("div", "", service.name), track, count);
+      return row;
+    }));
+    $("no-choice").textContent = data.noChoice
+      ? `${data.noChoice.toLocaleString()} left before choosing a service.` : "";
+  }
+
+  function showReport(data) {
+    const time = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" });
+    const rows = data.rows.map((row) => {
+      const tr = el("tr");
+      const requirement = el("td", "requirement");
+      row.requirement.forEach((item) => {
+        const line = el("div");
+        line.append(el("span", "muted", `${item.label}: `), item.value);
+        requirement.append(line);
+      });
+      if (row.service === "Employer" && row.requirement.length) {
+        requirement.append(el("div", "status", row.submitted ? "✓ Submitted" : "Not submitted"));
+      }
+      if (!row.requirement.length) requirement.textContent = "–";
+      tr.append(
+        el("td", "", row.name),
+        el("td", "", row.contact),
+        el("td", "nowrap", time.format(new Date(row.chatTime))),
+        el("td", "", row.service || "None chosen"),
+        el("td", "", row.subMenu || "–"),
+        requirement
+      );
+      return tr;
+    });
+    if (!rows.length) {
+      const tr = el("tr");
+      const td = el("td", "muted", "No conversations yet.");
+      td.colSpan = 6;
+      tr.append(td);
+      rows.push(tr);
+    }
+    $("rows").replaceChildren(...rows);
+    const first = (data.page - 1) * data.pageSize;
+    $("range").textContent = data.rows.length
+      ? `${first + 1}–${first + data.rows.length} of ${data.total}` : "";
+    $("prev").disabled = data.page <= 1;
+    $("next").disabled = first + data.pageSize >= data.total;
+  }
+
+  async function load() {
+    try {
+      const [summary, report] = await Promise.all([
+        getJson("api/dashboard/summary"),
+        getJson(`api/dashboard/report?page=${page}`),
+      ]);
+      showUsage(summary);
+      showReport(report);
+      $("error").hidden = true;
+    } catch (error) {
+      $("error").textContent = `Could not load the dashboard. ${error.message}. Try Refresh.`;
+      $("error").hidden = false;
+    }
+  }
+
+  function selectTab(tab) {
+    tabs.forEach((item) => {
+      const selected = item === tab;
+      item.setAttribute("aria-selected", selected);
+      item.tabIndex = selected ? 0 : -1;
+      $(item.getAttribute("aria-controls")).hidden = !selected;
+    });
+  }
+
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => selectTab(tab));
+    tab.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      const other = tabs[1 - index];
+      selectTab(other);
+      other.focus();
+    });
+  });
+  $("refresh").addEventListener("click", load);
+  $("prev").addEventListener("click", () => { page -= 1; load(); });
+  $("next").addEventListener("click", () => { page += 1; load(); });
+  load();
+</script>
+</body>
+</html>

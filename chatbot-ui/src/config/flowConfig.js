@@ -3,10 +3,29 @@
  * This configuration allows for a dynamic and easily modifiable flow structure
  */
 
+// Closing message for every freelancer category (Consultant, Trainer, Interview Panel)
+const freelancerSignup = {
+  message: [
+    "🚀 Your experience can help shape the future of hiring!",
+    "Join our community of interview panel experts, build your professional profile, showcase your expertise, and gain access to exclusive interviewing opportunities.",
+    "We're excited to have experienced professionals like you onboard. Wishing you all the best on your journey with FlexWork!",
+    "👉 Sign up to get started: <a href='https://flex-work.in/auth/signup' target='_blank' rel='noopener noreferrer' class='flex-link'>https://flex-work.in/auth/signup</a>"
+  ].join("<br>"),
+  type: "options",
+  saveOnEnter: true, // No review step here, so the details are saved without asking
+  options: [
+    {
+      text: "Start a new chat",
+      value: "new_chat",
+      nextStep: "welcome"
+    }
+  ]
+};
+
 const flowConfig = {
   welcome: {
     id: "welcome",
-    message: "Hello! Welcome to FlexWork. I'm Arth-AI, your friendly virtual assistant. Please select a role to proceed.",
+    message: "Hello! Welcome to FlexWork. How can I assist you today?",
     nextStep: "role",
     type: "message"
   },
@@ -58,21 +77,15 @@ const flowConfig = {
   },
   freelancer_consultant_response: {
     id: "freelancer_consultant_response",
-    message: "We'd love to have you join our community of consultants! Kickstart your freelance journey with FlexWork by registering, updating your profile, and discovering opportunities that match your expertise. <a href='https://flex-work.in/auth/signup' target='_blank' class='flex-link'>Sign up</a> to get started!",
-    type: "message",
-    nextStep: "verify_selections"
+    ...freelancerSignup
   },
   freelancer_trainer_response: {
     id: "freelancer_trainer_response",
-    message: "Your knowledge and expertise are valuable! Join FlexWork as a trainer, create your professional profile, and connect with clients seeking your skills. <a href='https://flex-work.in/auth/signup' target='_blank' class='flex-link'>Sign up</a> to begin your training journey!",
-    type: "message",
-    nextStep: "verify_selections"
+    ...freelancerSignup
   },
   freelancer_panel_response: {
     id: "freelancer_panel_response",
-    message: "Your experience can help shape the future of hiring! Join our interview panel experts, build your professional profile, and access exclusive opportunities. <a href='https://flex-work.in/auth/signup' target='_blank' class='flex-link'>Sign up</a> to get started!",
-    type: "message",
-    nextStep: "verify_selections"
+    ...freelancerSignup
   },
   
   // Employer flow

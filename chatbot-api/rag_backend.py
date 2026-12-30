@@ -15,6 +15,7 @@ from pymysql.cursors import DictCursor
 
 # Import ChromaDBManager from local file
 from chromadb_manager import ChromaDBManager
+from usage_dashboard import create_usage_blueprint
 
 # Load environment variables
 load_dotenv()
@@ -143,6 +144,9 @@ def init_database():
 # Initialize database on startup
 if not init_database():
     logger.warning("Database initialization failed - some features may not work")
+
+# Bot usage tracking and the dashboard at /cb/dashboard
+app.register_blueprint(create_usage_blueprint(get_db_connection))
     
 @app.route("/cb/api/health", methods=["GET"])
 def health_check():
